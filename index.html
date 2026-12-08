@@ -413,6 +413,7 @@
           fairway: h.par === 3 ? 'N/A' : null,
           gir: true,
           girManual: false,
+          recorded: false,
           pops: getStrokesReceived(hcp, h.hcp)
         }))
       });
@@ -550,6 +551,7 @@
     const parsed = parseInt(val, 10);
     pHole.strokes = (!isNaN(parsed) && parsed >= 1) ? parsed : state.holeData[state.currentHole].par;
     pHole.girManual = false;
+    pHole.recorded = true;
     saveActiveRound();
     renderHole();
   }
@@ -558,6 +560,7 @@
     const pHole = state.players[activePlayerIdx].holes[state.currentHole];
     pHole[stat] = Math.max(0, pHole[stat] + delta);
     if (stat === 'putts') pHole.girManual = false;
+    pHole.recorded = true;
     saveActiveRound();
     renderHole();
   }
@@ -565,6 +568,7 @@
   function setFairway(dir) {
     const pHole = state.players[activePlayerIdx].holes[state.currentHole];
     pHole.fairway = pHole.fairway === dir ? null : dir;
+    pHole.recorded = true;
     saveActiveRound();
     renderHole();
   }
@@ -573,11 +577,17 @@
     const pHole = state.players[activePlayerIdx].holes[state.currentHole];
     pHole.gir = val;
     pHole.girManual = true;
+    pHole.recorded = true;
     saveActiveRound();
     renderHole();
   }
 
   function changeHole(delta) {
+    if (delta > 0) {
+      state.players.forEach(p => {
+        p.holes[state.currentHole].recorded = true;
+      });
+    }
     if (state.currentHole + delta > 17) {
       showSummary(false);
       return;
@@ -591,7 +601,7 @@
     hideAllScreens();
     document.getElementById('summaryScreen').classList.remove('hidden');
     document.getElementById('headerTitle').textContent = `${roundObj.course} (${roundObj.tee})`;
-    document.getElementById('summaryTitle').textContent = isPastRound ? `Saved Round • ${roundObj.date}` : 'Round Summary';
+    document.getElementById('summaryTitle').textContent = isPastRound ? `Saved Round • ${roundObj.date}` : 'Live Scorecard';
 
     document.getElementById('liveSummaryActions').classList.toggle('hidden', isPastRound);
     document.getElementById('pastSummaryActions').classList.toggle('hidden', !isPastRound);
@@ -600,55 +610,104 @@
       document.getElementById('deleteFromSummaryBtn').onclick = () => deletePastRound(historyIdx);
     }
 
-    const totalPar = roundObj.holeData.reduce((s, h) => s + h.par, 0);
-    let anyLowRound = false;
+    // Live Scorecard shows only "Me" (or first player if renamed). Past Rounds show all players.
+    const displayPlayers = isPastRound
+      ? roundObj.players
+      : [roundObj.players.find(p => p.name.trim().toLowerCase() === 'me') || roundObj.players[0]];
 
+    let anyLowRound = false;
     const lb = document.getElementById('leaderboard');
     lb.innerHTML = '';
-    roundObj.players.forEach(p => {
-      const gross = p.holes.reduce((s, h) => s + h.strokes, 0);
-      const net = p.holes.reduce((s, h) => s + (h.strokes - h.pops), 0);
-      const putts = p.holes.reduce((s, h) => s + h.putts, 0);
-      const girs = p.holes.filter(h => h.gir).length;
-      const fws = p.holes.filter((h, i) => roundObj.holeData[i].par > 3 && h.fairway === 'Hit').length;
-      const fwOpps = roundObj.holeData.filter(h => h.par > 3).length;
+
+    displayPlayers.forEach(p => {
+      const hasRecordedFlag = p.holes.some(h => h.recorded !== undefined);
+      const activeIndices = p.holes
+        .map((h, idx) => (!isPastRound && hasRecordedFlag && !h.recorded) ? -1 : idx)
+        .filter(idx => idx !== -1);
+
+      const playedHoles = activeIndices.map(idx => p.holes[idx]);
+      const playedPar = activeIndices.reduce((s, idx) => s + roundObj.holeData[idx].par, 0);
+
+      const gross = playedHoles.reduce((s, h) => s + h.strokes, 0);
+      const net = playedHoles.reduce((s, h) => s + (h.strokes - h.pops), 0);
+      const putts = playedHoles.reduce((s, h) => s + h.putts, 0);
+      const girs = playedHoles.filter(h => h.gir).length;
+      const fws = activeIndices.filter(idx => roundObj.holeData[idx].par > 3 && p.holes[idx].fairway === 'Hit').length;
+      const fwOpps = activeIndices.filter(idx => roundObj.holeData[idx].par > 3).length;
 
       const prevLow = getCourseLowRound(roundObj.course, p.name);
-      const isNewLow = !isPastRound && prevLow !== Infinity && gross < prevLow;
+      const isNewLow = !isPastRound && playedHoles.length === 18 && prevLow !== Infinity && gross < prevLow;
       if (isNewLow) anyLowRound = true;
 
-      const diff = gross - totalPar;
-      const diffStr = diff === 0 ? 'E' : (diff > 0 ? `+${diff}` : diff);
+      const diff = gross - playedPar;
+      const diffStr = playedHoles.length === 0 ? 'E' : (diff === 0 ? 'E' : (diff > 0 ? `+${diff}` : diff));
 
-      lb.innerHTML += `
-        <div style="background:var(--bg); padding:10px; border-radius:8px; margin-bottom:8px;">
-          <div style="display:flex; justify-content:space-between; font-weight:800; font-size:1rem;">
-            <span>${p.name} (HCP ${p.hcp}) ${isNewLow ? '🏆' : ''}</span>
-            <span>Gross: ${gross} (${diffStr}) | Net: ${net}</span>
+      if (!isPastRound) {
+        // LIVE SCORECARD HEADER: Me + Gross Only
+        lb.innerHTML += `
+          <div style="background:var(--bg); padding:10px; border-radius:8px; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; font-weight:800; font-size:1rem;">
+              <span>${p.name} (${playedHoles.length} ${playedHoles.length === 1 ? 'Hole' : 'Holes'})</span>
+              <span>Gross: ${gross} (${diffStr})</span>
+            </div>
+            <div style="font-size:0.8rem; color:var(--muted); margin-top:4px;">
+              Putts: ${putts} • Fairways: ${fws}/${fwOpps} • GIR: ${girs}/${playedHoles.length}
+            </div>
           </div>
-          <div style="font-size:0.8rem; color:var(--muted); margin-top:4px;">
-            Putts: ${putts} • Fairways: ${fws}/${fwOpps} • GIR: ${girs}/18
+        `;
+      } else {
+        // PAST ROUND HEADER: Full Group Gross & Net
+        lb.innerHTML += `
+          <div style="background:var(--bg); padding:10px; border-radius:8px; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; font-weight:800; font-size:1rem;">
+              <span>${p.name} (HCP ${p.hcp}) ${isNewLow ? '🏆' : ''}</span>
+              <span>Gross: ${gross} (${diffStr}) | Net: ${net}</span>
+            </div>
+            <div style="font-size:0.8rem; color:var(--muted); margin-top:4px;">
+              Putts: ${putts} • Fairways: ${fws}/${fwOpps} • GIR: ${girs}/18
+            </div>
           </div>
-        </div>
-      `;
+        `;
+      }
     });
 
     document.getElementById('lowRoundBanner').classList.toggle('hidden', !anyLowRound);
 
     const thead = document.getElementById('scorecardHead');
     const tbody = document.getElementById('scorecardBody');
-    thead.innerHTML = `<tr><th>Hole</th><th>Par</th>${roundObj.players.map(p => `<th>${p.name}<br><span style="font-weight:normal;font-size:0.7rem;">Grs / Net</span></th>`).join('')}</tr>`;
-    
-    tbody.innerHTML = '';
-    roundObj.holeData.forEach((h, i) => {
-      const playerCells = roundObj.players.map(p => {
-        const ph = p.holes[i];
-        const best = getBestHoleScore(roundObj.course, p.name, i);
-        const isPb = !isPastRound && best !== Infinity && ph.strokes <= best;
-        return `<td class="${isPb ? 'pb-cell' : ''}"><b>${ph.strokes}</b> / ${ph.strokes - ph.pops}</td>`;
-      }).join('');
-      tbody.innerHTML += `<tr><td>${i + 1}</td><td>${h.par}</td>${playerCells}</tr>`;
-    });
+
+    if (!isPastRound) {
+      // LIVE TABLE: Hole | Par | Me (Gross only, recorded holes only)
+      const me = displayPlayers[0];
+      thead.innerHTML = `<tr><th>Hole</th><th>Par</th><th>${me.name}<br><span style="font-weight:normal;font-size:0.7rem;">Gross</span></th></tr>`;
+      tbody.innerHTML = '';
+
+      let recordedCount = 0;
+      roundObj.holeData.forEach((h, i) => {
+        const ph = me.holes[i];
+        if (ph.recorded === false) return;
+        recordedCount++;
+
+        const best = getBestHoleScore(roundObj.course, me.name, i);
+        const isPb = best !== Infinity && ph.strokes <= best;
+        tbody.innerHTML += `<tr><td>${i + 1}</td><td>${h.par}</td><td class="${isPb ? 'pb-cell' : ''}"><b>${ph.strokes}</b></td></tr>`;
+      });
+
+      if (recordedCount === 0) {
+        tbody.innerHTML = `<tr><td colspan="3" style="padding:16px; color:var(--muted);">No holes recorded yet.</td></tr>`;
+      }
+    } else {
+      // PAST ROUND TABLE: All players, Gross / Net, all 18 holes
+      thead.innerHTML = `<tr><th>Hole</th><th>Par</th>${displayPlayers.map(p => `<th>${p.name}<br><span style="font-weight:normal;font-size:0.7rem;">Grs / Net</span></th>`).join('')}</tr>`;
+      tbody.innerHTML = '';
+      roundObj.holeData.forEach((h, i) => {
+        const playerCells = displayPlayers.map(p => {
+          const ph = p.holes[i];
+          return `<td><b>${ph.strokes}</b> / ${ph.strokes - ph.pops}</td>`;
+        }).join('');
+        tbody.innerHTML += `<tr><td>${i + 1}</td><td>${h.par}</td>${playerCells}</tr>`;
+      });
+    }
   }
 
   function saveAndFinishRound() {
