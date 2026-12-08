@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -55,9 +55,10 @@
     .badge-pb { background: var(--gold-bg); color: var(--gold); border: 1px solid var(--gold); padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; display: inline-block; margin-top: 4px; }
     .stroke-dots { color: var(--light-green); font-weight: 800; letter-spacing: 2px; }
 
-    /* Counters */
+    /* Counters & Direct Number Input */
     .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
     .stat-label { font-size: 1.05rem; font-weight: 600; }
+    .stroke-input { width: 76px; height: 48px; margin: 0; padding: 0; font-size: 1.5rem; font-weight: 800; text-align: center; border-radius: 10px; border: 2px solid var(--green); background: var(--bg); color: var(--green); }
     .counter { display: flex; align-items: center; gap: 14px; }
     .counter button { width: 46px; height: 46px; margin: 0; padding: 0; font-size: 1.4rem; font-weight: bold; border-radius: 50%; background: var(--bg); color: var(--green); border: 1px solid var(--border); }
     .counter span { font-size: 1.35rem; font-weight: 700; min-width: 28px; text-align: center; }
@@ -76,6 +77,8 @@
     .pb-cell { background: var(--gold-bg); color: var(--gold); font-weight: 800; border-radius: 4px; }
     .history-item { border-bottom: 1px solid var(--border); padding: 12px 0; }
     .history-item:last-child { border-bottom: none; }
+    .history-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .history-actions button { width: auto; padding: 8px 10px; margin: 0; font-size: 0.85rem; }
   </style>
 </head>
 <body>
@@ -104,7 +107,11 @@
       <button class="secondary" onclick="addPlayerInput()" style="padding:8px; font-size:0.9rem;">+ Add Player (Max 4)</button>
 
       <button class="primary" onclick="startRound()" style="margin-top:8px;">Start Round</button>
-      <button id="resumeBtn" class="secondary hidden" onclick="resumeRound()">Resume Active Round</button>
+      
+      <div id="activeRoundControls" class="nav-row hidden" style="margin-top:0;">
+        <button class="secondary" onclick="resumeRound()" style="flex:2;">Resume Active Round</button>
+        <button class="danger" onclick="discardActiveRound()" style="flex:1;">Discard</button>
+      </div>
     </div>
 
     <button class="secondary" onclick="openHistory()">Past Rounds & Records</button>
@@ -124,17 +131,13 @@
         <div class="hole-meta" id="holeMetaDisplay"></div>
       </div>
 
-      <!-- Strokes -->
+      <!-- Strokes (Direct Number Input) -->
       <div class="stat-row">
         <div>
           <div class="stat-label">Gross Strokes</div>
           <div id="netHoleDisplay" style="font-size:0.8rem; color:var(--muted);"></div>
         </div>
-        <div class="counter">
-          <button onclick="adjustStat('strokes', -1)">−</button>
-          <span id="val-strokes">4</span>
-          <button onclick="adjustStat('strokes', 1)">+</button>
-        </div>
+        <input type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="20" class="stroke-input" id="val-strokes" onfocus="this.select()" onchange="setStrokes(this.value)">
       </div>
 
       <!-- Putts -->
@@ -206,7 +209,8 @@
         <button class="primary" onclick="saveAndFinishRound()">Save & Finish Round</button>
       </div>
       <div class="nav-row" style="margin-top:16px;" id="pastSummaryActions">
-        <button class="primary" onclick="openHistory()">Back to History</button>
+        <button class="primary" onclick="openHistory()" style="flex:2;">Back to History</button>
+        <button class="danger" id="deleteFromSummaryBtn" style="flex:1;">Delete</button>
       </div>
     </div>
   </div>
@@ -328,11 +332,14 @@
   window.onload = () => {
     updateTeeOptions();
     addPlayerInput('Me', 10);
-    if (localStorage.getItem('golfActiveRound')) {
-      document.getElementById('resumeBtn').classList.remove('hidden');
-    }
+    updateActiveRoundUI();
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
   };
+
+  function updateActiveRoundUI() {
+    const hasActive = !!localStorage.getItem('golfActiveRound');
+    document.getElementById('activeRoundControls').classList.toggle('hidden', !hasActive);
+  }
 
   function hideAllScreens() {
     ['setupScreen', 'scoringScreen', 'summaryScreen', 'historyScreen'].forEach(id => {
@@ -344,7 +351,7 @@
     hideAllScreens();
     document.getElementById('setupScreen').classList.remove('hidden');
     document.getElementById('headerTitle').textContent = 'Windyke Golf Tracker';
-    document.getElementById('resumeBtn').classList.toggle('hidden', !localStorage.getItem('golfActiveRound'));
+    updateActiveRoundUI();
   }
 
   function updateTeeOptions() {
@@ -429,6 +436,14 @@
     openScoring();
   }
 
+  function discardActiveRound() {
+    if (confirm('Discard your unfinished round?')) {
+      localStorage.removeItem('golfActiveRound');
+      state = null;
+      updateActiveRoundUI();
+    }
+  }
+
   function openScoring() {
     hideAllScreens();
     document.getElementById('scoringScreen').classList.remove('hidden');
@@ -503,7 +518,7 @@
       pbBadge.classList.add('hidden');
     }
 
-    document.getElementById('val-strokes').textContent = pHole.strokes;
+    document.getElementById('val-strokes').value = pHole.strokes;
     document.getElementById('val-putts').textContent = pHole.putts;
     document.getElementById('val-penalties').textContent = pHole.penalties;
 
@@ -526,11 +541,19 @@
     document.getElementById('nextBtn').textContent = hIdx === 17 ? 'Finish Round' : 'Next Hole →';
   }
 
+  function setStrokes(val) {
+    const pHole = state.players[activePlayerIdx].holes[state.currentHole];
+    const parsed = parseInt(val, 10);
+    pHole.strokes = (!isNaN(parsed) && parsed >= 1) ? parsed : state.holeData[state.currentHole].par;
+    pHole.girManual = false;
+    saveActiveRound();
+    renderHole();
+  }
+
   function adjustStat(stat, delta) {
     const pHole = state.players[activePlayerIdx].holes[state.currentHole];
-    const min = stat === 'strokes' ? 1 : 0;
-    pHole[stat] = Math.max(min, pHole[stat] + delta);
-    if (stat === 'strokes' || stat === 'putts') pHole.girManual = false;
+    pHole[stat] = Math.max(0, pHole[stat] + delta);
+    if (stat === 'putts') pHole.girManual = false;
     saveActiveRound();
     renderHole();
   }
@@ -560,7 +583,7 @@
     renderHole();
   }
 
-  function showSummary(isPastRound = false, roundObj = state) {
+  function showSummary(isPastRound = false, roundObj = state, historyIdx = -1) {
     hideAllScreens();
     document.getElementById('summaryScreen').classList.remove('hidden');
     document.getElementById('headerTitle').textContent = `${roundObj.course} (${roundObj.tee})`;
@@ -568,6 +591,10 @@
 
     document.getElementById('liveSummaryActions').classList.toggle('hidden', isPastRound);
     document.getElementById('pastSummaryActions').classList.toggle('hidden', !isPastRound);
+
+    if (isPastRound && historyIdx !== -1) {
+      document.getElementById('deleteFromSummaryBtn').onclick = () => deletePastRound(historyIdx);
+    }
 
     const totalPar = roundObj.holeData.reduce((s, h) => s + h.par, 0);
     let anyLowRound = false;
@@ -629,6 +656,18 @@
     openHistory();
   }
 
+  function deletePastRound(idx) {
+    const history = JSON.parse(localStorage.getItem('golfHistory') || '[]');
+    const round = history[idx];
+    if (!round) return;
+
+    if (confirm(`Delete ${round.course} round from ${round.date}?`)) {
+      history.splice(idx, 1);
+      localStorage.setItem('golfHistory', JSON.stringify(history));
+      openHistory();
+    }
+  }
+
   function openHistory() {
     hideAllScreens();
     document.getElementById('historyScreen').classList.remove('hidden');
@@ -668,12 +707,15 @@
       const div = document.createElement('div');
       div.className = 'history-item';
       div.innerHTML = `
-        <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
           <div>
             <b>${r.course} (${r.tee})</b> <span style="color:var(--muted); font-size:0.85rem;">• ${r.date}</span>
             <div style="font-size:0.85rem; margin-top:4px;">${summaryLine}</div>
           </div>
-          <button class="secondary" style="width:auto; padding:8px 12px; margin:0; font-size:0.85rem;" onclick="viewPastRound(${idx})">View</button>
+          <div class="history-actions">
+            <button class="secondary" onclick="viewPastRound(${idx})">View</button>
+            <button class="danger" onclick="deletePastRound(${idx})">Delete</button>
+          </div>
         </div>
       `;
       list.appendChild(div);
@@ -682,7 +724,7 @@
 
   function viewPastRound(idx) {
     const history = JSON.parse(localStorage.getItem('golfHistory') || '[]');
-    showSummary(true, history[idx]);
+    showSummary(true, history[idx], idx);
   }
 
   function saveActiveRound() {
