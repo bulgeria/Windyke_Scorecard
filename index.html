@@ -1,459 +1,10 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <title>Windyke Golf Tracker</title>
-  <link rel="manifest" href="manifest.json">
-  <style>
-    :root {
-      --green: #1b4332;
-      --light-green: #2d6a4f;
-      --gold: #d97706;
-      --gold-bg: #fef3c7;
-      --bg: #f4f6f5;
-      --card: #ffffff;
-      --text: #1a1a1a;
-      --muted: #666666;
-      --border: #e0e0e0;
-    }
-    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 80px; }
-    header { background: var(--green); color: white; padding: 16px; text-align: center; padding-top: env(safe-area-inset-top, 16px); }
-    h1 { margin: 0; font-size: 1.2rem; }
-    h2 { margin-top: 0; font-size: 1.1rem; color: var(--green); }
-    .container { padding: 16px; max-width: 520px; margin: 0 auto; }
-    .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
-    label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 0.85rem; color: var(--muted); }
-    select, input, button { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid var(--border); font-size: 1rem; margin-bottom: 12px; }
-    button.primary { background: var(--green); color: white; border: none; font-weight: 700; }
-    button.secondary { background: #e8ecea; color: var(--text); border: none; font-weight: 600; }
-    button.danger { background: #fee2e2; color: #991b1b; border: none; font-weight: 600; }
-    .hidden { display: none !important; }
-
-    /* Player Setup Rows */
-    .player-setup-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
-    .player-setup-row input[type="text"] { flex: 2; margin: 0; }
-    .player-setup-row input[type="number"] { flex: 1; margin: 0; text-align: center; }
-    .player-setup-row button { width: 42px; height: 42px; margin: 0; padding: 0; background: #fee2e2; color: #991b1b; border: none; font-weight: bold; }
-
-    /* Player Tabs in Scoring */
-    .player-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px; }
-    .player-tab { flex: 1; min-width: 80px; padding: 10px 8px; margin: 0; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); font-weight: 700; font-size: 0.9rem; text-align: center; }
-    .player-tab.active { background: var(--green); color: white; border-color: var(--green); }
-    .player-tab span { display: block; font-size: 0.75rem; font-weight: 400; opacity: 0.9; }
-
-    /* Hole View */
-    .hole-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 12px; }
-    .hole-title { font-size: 1.5rem; font-weight: 800; color: var(--green); }
-    .hole-meta { text-align: right; font-size: 0.9rem; font-weight: 600; }
-    .hole-meta span { display: block; color: var(--muted); font-size: 0.8rem; font-weight: 400; }
-
-    /* Badges & Highlights */
-    .badge-pb { background: var(--gold-bg); color: var(--gold); border: 1px solid var(--gold); padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; font-weight: 700; display: inline-block; margin-top: 4px; }
-    .stroke-dots { color: var(--light-green); font-weight: 800; letter-spacing: 2px; }
-
-    /* Counters & Direct Number Input */
-    .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
-    .stat-label { font-size: 1.05rem; font-weight: 600; }
-    .stroke-input { width: 76px; height: 48px; margin: 0; padding: 0; font-size: 1.5rem; font-weight: 800; text-align: center; border-radius: 10px; border: 2px solid var(--green); background: var(--bg); color: var(--green); }
-    .counter { display: flex; align-items: center; gap: 14px; }
-    .counter button { width: 46px; height: 46px; margin: 0; padding: 0; font-size: 1.4rem; font-weight: bold; border-radius: 50%; background: var(--bg); color: var(--green); border: 1px solid var(--border); }
-    .counter span { font-size: 1.35rem; font-weight: 700; min-width: 28px; text-align: center; }
-
-    /* Toggles */
-    .toggle-group { display: flex; gap: 6px; }
-    .toggle-btn { padding: 9px 12px; margin: 0; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); font-weight: 600; font-size: 0.85rem; width: auto; }
-    .toggle-btn.active { background: var(--light-green); color: white; border-color: var(--light-green); }
-
-    /* Nav & Tables */
-    .nav-row { display: flex; gap: 10px; margin-top: 16px; }
-    .nav-row button { margin: 0; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; text-align: center; }
-    th, td { padding: 8px 4px; border-bottom: 1px solid var(--border); }
-    th { background: var(--bg); font-weight: 700; }
-    .pb-cell { background: var(--gold-bg); color: var(--gold); font-weight: 800; border-radius: 4px; }
-    .history-item { border-bottom: 1px solid var(--border); padding: 12px 0; }
-    .history-item:last-child { border-bottom: none; }
-    .history-actions { display: flex; gap: 6px; flex-shrink: 0; }
-    .history-actions button { width: auto; padding: 8px 10px; margin: 0; font-size: 0.85rem; }
-  </style>
-</head>
-<body>
-
-<header>
-  <h1 id="headerTitle">Windyke Golf Tracker</h1>
-</header>
-
-<div class="container">
-  <!-- SETUP SCREEN -->
-  <div id="setupScreen">
-    <div class="card">
-      <h2>New Round Setup</h2>
-      <label for="courseSelect">Select Course</label>
-      <select id="courseSelect" onchange="updateTeeOptions()">
-        <option value="East">East Course</option>
-        <option value="West">West Course</option>
-        <option value="Par3">Par 3 Course</option>
-      </select>
-
-      <label for="teeSelect">Select Tees</label>
-      <select id="teeSelect"></select>
-
-      <label>Players & Course Handicaps</label>
-      <div id="playerInputs"></div>
-      <button class="secondary" onclick="addPlayerInput()" style="padding:8px; font-size:0.9rem;">+ Add Player (Max 4)</button>
-
-      <button class="primary" onclick="startRound()" style="margin-top:8px;">Start Round</button>
-      
-      <div id="activeRoundControls" class="nav-row hidden" style="margin-top:0;">
-        <button class="secondary" onclick="resumeRound()" style="flex:2;">Resume Active Round</button>
-        <button class="danger" onclick="discardActiveRound()" style="flex:1;">Discard</button>
-      </div>
-    </div>
-
-    <button class="secondary" onclick="openHistory()">Past Rounds & Records</button>
-  </div>
-
-  <!-- SCORING SCREEN -->
-  <div id="scoringScreen" class="hidden">
-    <div class="player-tabs" id="playerTabs"></div>
-
-    <div class="card">
-      <div class="hole-header">
-        <div>
-          <div class="hole-title" id="holeNumDisplay">Hole 1</div>
-          <div id="playerRunningScore" style="font-size:0.85rem; font-weight:600; color:var(--muted);"></div>
-          <div id="holePbBadge" class="badge-pb hidden">★ NEW HOLE RECORD!</div>
-        </div>
-        <div class="hole-meta" id="holeMetaDisplay"></div>
-      </div>
-
-      <!-- Strokes (Direct Number Input) -->
-      <div class="stat-row">
-        <div>
-          <div class="stat-label">Gross Strokes</div>
-          <div id="netHoleDisplay" style="font-size:0.8rem; color:var(--muted);"></div>
-        </div>
-        <input type="number" inputmode="numeric" pattern="[0-9]*" min="1" max="20" class="stroke-input" id="val-strokes" onfocus="this.select()" onchange="setStrokes(this.value)">
-      </div>
-
-      <!-- Putts -->
-      <div class="stat-row">
-        <div class="stat-label">Putts</div>
-        <div class="counter">
-          <button onclick="adjustStat('putts', -1)">−</button>
-          <span id="val-putts">2</span>
-          <button onclick="adjustStat('putts', 1)">+</button>
-        </div>
-      </div>
-
-      <!-- Penalties -->
-      <div class="stat-row">
-        <div class="stat-label">Penalties</div>
-        <div class="counter">
-          <button onclick="adjustStat('penalties', -1)">−</button>
-          <span id="val-penalties">0</span>
-          <button onclick="adjustStat('penalties', 1)">+</button>
-        </div>
-      </div>
-
-      <!-- Fairway -->
-      <div class="stat-row" id="fairwayRow">
-        <div class="stat-label">Fairway</div>
-        <div class="toggle-group">
-          <button class="toggle-btn" id="fw-left" onclick="setFairway('Left')">Left</button>
-          <button class="toggle-btn" id="fw-hit" onclick="setFairway('Hit')">Hit</button>
-          <button class="toggle-btn" id="fw-right" onclick="setFairway('Right')">Right</button>
-        </div>
-      </div>
-
-      <!-- GIR -->
-      <div class="stat-row" style="border-bottom:none;">
-        <div class="stat-label">GIR <span style="font-size:0.75rem; color:var(--muted); font-weight:normal;">(Auto)</span></div>
-        <div class="toggle-group">
-          <button class="toggle-btn" id="gir-yes" onclick="setGIR(true)">Yes</button>
-          <button class="toggle-btn" id="gir-no" onclick="setGIR(false)">No</button>
-        </div>
-      </div>
-
-      <div class="nav-row">
-        <button class="secondary" onclick="changeHole(-1)">← Prev</button>
-        <button class="primary" onclick="changeHole(1)" id="nextBtn">Next →</button>
-      </div>
-    </div>
-
-    <button class="secondary" onclick="showSummary(false)">View Live Scorecard</button>
-  </div>
-
-  <!-- SUMMARY SCREEN -->
-  <div id="summaryScreen" class="hidden">
-    <div class="card">
-      <h2 id="summaryTitle">Scorecard</h2>
-      <div id="lowRoundBanner" class="badge-pb hidden" style="display:block; text-align:center; font-size:0.9rem; margin-bottom:12px;">🏆 NEW COURSE LOW ROUND!</div>
-      
-      <div id="leaderboard" style="margin-bottom:16px;"></div>
-
-      <div style="overflow-x:auto;">
-        <table id="scorecardTable">
-          <thead id="scorecardHead"></thead>
-          <tbody id="scorecardBody"></tbody>
-        </table>
-      </div>
-      <div style="font-size:0.75rem; color:var(--gold); margin-top:8px; font-weight:600;">★ Gold highlight = Player's Best Score on that Hole</div>
-
-      <div class="nav-row" style="margin-top:16px;" id="liveSummaryActions">
-        <button class="secondary" onclick="openScoring()">Back to Hole</button>
-        <button class="primary" onclick="saveAndFinishRound()">Save & Finish Round</button>
-      </div>
-      <div class="nav-row" style="margin-top:16px;" id="pastSummaryActions">
-        <button class="primary" onclick="openHistory()" style="flex:2;">Back to History</button>
-        <button class="danger" id="deleteFromSummaryBtn" style="flex:1;">Delete</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- HISTORY SCREEN -->
-  <div id="historyScreen" class="hidden">
-    <div class="card">
-      <h2>Course Records & Past Rounds</h2>
-      <div id="recordsBox" style="background:var(--bg); padding:10px; border-radius:8px; margin-bottom:14px; font-size:0.85rem;"></div>
-      <div id="historyList"></div>
-      <button class="primary" onclick="goHome()" style="margin-top:16px;">Back to Setup</button>
-    </div>
-  </div>
-</div>
-
-<script>
-  // =========================================================================
-  // WINDYKE COUNTRY CLUB COURSE DATA (Holes 1 - 18)
-  // =========================================================================
-  const COURSES = {
-    East: {
-      tees: {
-        Black: [
-          {par:5,yds:539,hcp:17}, {par:4,yds:418,hcp:7},  {par:3,yds:215,hcp:9},
-          {par:4,yds:445,hcp:11}, {par:4,yds:389,hcp:13}, {par:5,yds:580,hcp:1},
-          {par:4,yds:434,hcp:5},  {par:3,yds:190,hcp:15}, {par:4,yds:452,hcp:3},
-          {par:5,yds:529,hcp:16}, {par:4,yds:368,hcp:18}, {par:3,yds:213,hcp:12},
-          {par:4,yds:438,hcp:4},  {par:4,yds:429,hcp:6},  {par:4,yds:390,hcp:8},
-          {par:3,yds:191,hcp:14}, {par:5,yds:546,hcp:10}, {par:4,yds:445,hcp:2}
-        ],
-        Blue: [
-          {par:5,yds:539,hcp:17}, {par:4,yds:418,hcp:7},  {par:3,yds:195,hcp:9},
-          {par:4,yds:411,hcp:11}, {par:4,yds:389,hcp:13}, {par:5,yds:545,hcp:1},
-          {par:4,yds:404,hcp:5},  {par:3,yds:178,hcp:15}, {par:4,yds:420,hcp:3},
-          {par:5,yds:529,hcp:16}, {par:4,yds:358,hcp:18}, {par:3,yds:213,hcp:12},
-          {par:4,yds:398,hcp:4},  {par:4,yds:414,hcp:6},  {par:4,yds:390,hcp:8},
-          {par:3,yds:191,hcp:14}, {par:5,yds:506,hcp:10}, {par:4,yds:425,hcp:2}
-        ],
-        Gold: [
-          {par:5,yds:502,hcp:17}, {par:4,yds:398,hcp:7},  {par:3,yds:180,hcp:9},
-          {par:4,yds:381,hcp:11}, {par:4,yds:366,hcp:13}, {par:5,yds:525,hcp:1},
-          {par:4,yds:379,hcp:5},  {par:3,yds:168,hcp:15}, {par:4,yds:385,hcp:3},
-          {par:5,yds:514,hcp:16}, {par:4,yds:343,hcp:18}, {par:3,yds:192,hcp:12},
-          {par:4,yds:373,hcp:4},  {par:4,yds:392,hcp:6},  {par:4,yds:365,hcp:8},
-          {par:3,yds:161,hcp:14}, {par:5,yds:479,hcp:10}, {par:4,yds:400,hcp:2}
-        ],
-        White: [
-          {par:5,yds:485,hcp:17}, {par:4,yds:336,hcp:7},  {par:3,yds:168,hcp:9},
-          {par:4,yds:356,hcp:11}, {par:4,yds:352,hcp:13}, {par:5,yds:487,hcp:1},
-          {par:4,yds:349,hcp:5},  {par:3,yds:141,hcp:15}, {par:4,yds:341,hcp:3},
-          {par:5,yds:498,hcp:16}, {par:4,yds:319,hcp:18}, {par:3,yds:160,hcp:12},
-          {par:4,yds:331,hcp:4},  {par:4,yds:368,hcp:6},  {par:4,yds:335,hcp:8},
-          {par:3,yds:146,hcp:14}, {par:5,yds:404,hcp:10}, {par:4,yds:353,hcp:2}
-        ],
-        Red: [
-          {par:5,yds:469,hcp:17}, {par:4,yds:296,hcp:7},  {par:3,yds:147,hcp:9},
-          {par:4,yds:297,hcp:11}, {par:4,yds:318,hcp:13}, {par:5,yds:451,hcp:1},
-          {par:4,yds:313,hcp:5},  {par:3,yds:103,hcp:15}, {par:4,yds:300,hcp:3},
-          {par:5,yds:441,hcp:16}, {par:4,yds:293,hcp:18}, {par:3,yds:133,hcp:12},
-          {par:4,yds:291,hcp:4},  {par:4,yds:324,hcp:6},  {par:4,yds:310,hcp:8},
-          {par:3,yds:110,hcp:14}, {par:5,yds:377,hcp:10}, {par:4,yds:300,hcp:2}
-        ]
-      }
-    },
-    West: {
-      tees: {
-        Blue: [
-          {par:4,yds:419,hcp:7},  {par:4,yds:421,hcp:1},  {par:3,yds:175,hcp:17},
-          {par:5,yds:509,hcp:13}, {par:4,yds:396,hcp:9},  {par:4,yds:379,hcp:11},
-          {par:5,yds:524,hcp:3},  {par:3,yds:201,hcp:5},  {par:4,yds:357,hcp:15},
-          {par:5,yds:545,hcp:4},  {par:4,yds:371,hcp:14}, {par:4,yds:441,hcp:2},
-          {par:3,yds:233,hcp:8},  {par:5,yds:475,hcp:16}, {par:4,yds:391,hcp:12},
-          {par:4,yds:406,hcp:6},  {par:3,yds:170,hcp:18}, {par:4,yds:400,hcp:10}
-        ],
-        Gold: [
-          {par:4,yds:390,hcp:7},  {par:4,yds:392,hcp:1},  {par:3,yds:157,hcp:17},
-          {par:5,yds:453,hcp:13}, {par:4,yds:368,hcp:9},  {par:4,yds:352,hcp:11},
-          {par:5,yds:500,hcp:3},  {par:3,yds:185,hcp:5},  {par:4,yds:332,hcp:15},
-          {par:5,yds:520,hcp:4},  {par:4,yds:345,hcp:14}, {par:4,yds:410,hcp:2},
-          {par:3,yds:200,hcp:8},  {par:5,yds:450,hcp:16}, {par:4,yds:363,hcp:12},
-          {par:4,yds:378,hcp:6},  {par:3,yds:155,hcp:18}, {par:4,yds:372,hcp:10}
-        ],
-        White: [
-          {par:4,yds:363,hcp:7},  {par:4,yds:368,hcp:1},  {par:3,yds:135,hcp:17},
-          {par:5,yds:423,hcp:13}, {par:4,yds:343,hcp:9},  {par:4,yds:328,hcp:11},
-          {par:5,yds:482,hcp:3},  {par:3,yds:172,hcp:5},  {par:4,yds:310,hcp:15},
-          {par:5,yds:486,hcp:4},  {par:4,yds:320,hcp:14}, {par:4,yds:381,hcp:2},
-          {par:3,yds:160,hcp:8},  {par:5,yds:420,hcp:16}, {par:4,yds:338,hcp:12},
-          {par:4,yds:352,hcp:6},  {par:3,yds:142,hcp:18}, {par:4,yds:345,hcp:10}
-        ],
-        Red: [
-          {par:4,yds:300,hcp:7},  {par:4,yds:326,hcp:1},  {par:3,yds:120,hcp:17},
-          {par:5,yds:386,hcp:13}, {par:4,yds:283,hcp:9},  {par:4,yds:272,hcp:11},
-          {par:5,yds:428,hcp:3},  {par:3,yds:160,hcp:5},  {par:4,yds:272,hcp:15},
-          {par:5,yds:479,hcp:4},  {par:4,yds:298,hcp:14}, {par:4,yds:355,hcp:2},
-          {par:3,yds:150,hcp:8},  {par:5,yds:370,hcp:16}, {par:4,yds:306,hcp:12},
-          {par:4,yds:305,hcp:6},  {par:3,yds:107,hcp:18}, {par:4,yds:298,hcp:10}
-        ]
-      }
-    },
-    Par3: {
-      tees: {
-        Regular: [
-          {par:3,yds:94,hcp:1},   {par:3,yds:96,hcp:2},   {par:3,yds:123,hcp:3},
-          {par:3,yds:110,hcp:4},  {par:3,yds:102,hcp:5},  {par:3,yds:112,hcp:6},
-          {par:3,yds:137,hcp:7},  {par:3,yds:100,hcp:8},  {par:3,yds:98,hcp:9},
-          {par:3,yds:147,hcp:10}, {par:3,yds:82,hcp:11},  {par:3,yds:116,hcp:12},
-          {par:3,yds:116,hcp:13}, {par:3,yds:121,hcp:14}, {par:3,yds:119,hcp:15},
-          {par:3,yds:111,hcp:16}, {par:3,yds:87,hcp:17},  {par:3,yds:112,hcp:18}
-        ]
-      }
-    }
-  };
-  // =========================================================================
-
-  let state = null;
-  let activePlayerIdx = 0;
-
-  window.onload = () => {
-    updateTeeOptions();
-    addPlayerInput('Me', 10);
-    updateActiveRoundUI();
-    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-  };
-
-  function updateActiveRoundUI() {
-    const hasActive = !!localStorage.getItem('golfActiveRound');
-    document.getElementById('activeRoundControls').classList.toggle('hidden', !hasActive);
-  }
-
-  function hideAllScreens() {
-    ['setupScreen', 'scoringScreen', 'summaryScreen', 'historyScreen'].forEach(id => {
-      document.getElementById(id).classList.add('hidden');
-    });
-  }
-
-  function goHome() {
-    hideAllScreens();
-    document.getElementById('setupScreen').classList.remove('hidden');
-    document.getElementById('headerTitle').textContent = 'Windyke Golf Tracker';
-    updateActiveRoundUI();
-  }
-
-  function updateTeeOptions() {
-    const course = document.getElementById('courseSelect').value;
-    const teeSelect = document.getElementById('teeSelect');
-    const availableTees = Object.keys(COURSES[course].tees);
-    teeSelect.innerHTML = '';
-    availableTees.forEach(tee => {
-      const opt = document.createElement('option');
-      opt.value = tee;
-      opt.textContent = tee + ' Tees';
-      teeSelect.appendChild(opt);
-    });
-    if (availableTees.includes('Gold')) {
-      teeSelect.value = 'Gold';
-    }
-  }
-
-  function addPlayerInput(defaultName = '', defaultHcp = 0) {
-    const container = document.getElementById('playerInputs');
-    if (container.children.length >= 4) return;
-    const div = document.createElement('div');
-    div.className = 'player-setup-row';
-    div.innerHTML = `
-      <input type="text" placeholder="Player Name" value="${defaultName}">
-      <input type="number" placeholder="HCP" value="${defaultHcp}" min="-10" max="54">
-      <button onclick="this.parentElement.remove()">✕</button>
-    `;
-    container.appendChild(div);
-  }
-
-  function getStrokesReceived(playerHcp, holeHcp) {
-    if (playerHcp <= 0) {
-      return Math.abs(playerHcp) >= (19 - holeHcp) ? -1 : 0;
-    }
-    const base = Math.floor(playerHcp / 18);
-    const rem = playerHcp % 18;
-    return base + (holeHcp <= rem ? 1 : 0);
-  }
-
-  function startRound() {
-    const course = document.getElementById('courseSelect').value;
-    const tee = document.getElementById('teeSelect').value;
-    const holeData = COURSES[course].tees[tee];
-    const rows = document.querySelectorAll('.player-setup-row');
-    
-    const players = [];
-    rows.forEach((row, idx) => {
-      const inputs = row.querySelectorAll('input');
-      const name = inputs[0].value.trim() || `Player ${idx + 1}`;
-      const hcp = parseInt(inputs[1].value) || 0;
-      players.push({
-        name,
-        hcp,
-        holes: holeData.map(h => ({
-          strokes: h.par,
-          putts: 2,
-          penalties: 0,
-          fairway: h.par === 3 ? 'N/A' : null,
-          gir: true,
-          girManual: false,
-          recorded: false,
-          pops: getStrokesReceived(hcp, h.hcp)
-        }))
-      });
-    });
-
-    if (players.length === 0) return alert('Add at least one player.');
-
-    state = {
-      id: Date.now(),
-      date: new Date().toLocaleDateString(),
-      course,
-      tee,
-      currentHole: 0,
-      holeData,
-      players
-    };
-    activePlayerIdx = 0;
-    saveActiveRound();
-    openScoring();
-  }
-
-  function resumeRound() {
-    state = JSON.parse(localStorage.getItem('golfActiveRound'));
-    activePlayerIdx = 0;
-    openScoring();
-  }
-
-  function discardActiveRound() {
-    if (confirm('Discard your unfinished round?')) {
-      localStorage.removeItem('golfActiveRound');
-      state = null;
-      updateActiveRoundUI();
-    }
-  }
-
-  function openScoring() {
-    hideAllScreens();
-    document.getElementById('scoringScreen').classList.remove('hidden');
-    document.getElementById('headerTitle').textContent = `${state.course} (${state.tee})`;
-    renderHole();
+  // Helper: returns only holes actually played (handles older rounds without the 'recorded' flag too)
+  function getPlayedIndices(player) {
+    const hasRecordedFlag = player.holes.some(h => h.recorded !== undefined);
+    if (!hasRecordedFlag) return player.holes.map((_, idx) => idx);
+    return player.holes
+      .map((h, idx) => (h.recorded ? idx : -1))
+      .filter(idx => idx !== -1);
   }
 
   function getBestHoleScore(course, playerName, holeIdx) {
@@ -462,7 +13,7 @@
     history.forEach(round => {
       if (round.course === course) {
         const p = round.players.find(pl => pl.name.toLowerCase() === playerName.toLowerCase());
-        if (p && p.holes[holeIdx].strokes < best) {
+        if (p && p.holes[holeIdx].recorded !== false && p.holes[holeIdx].strokes < best) {
           best = p.holes[holeIdx].strokes;
         }
       }
@@ -477,124 +28,16 @@
       if (round.course === course) {
         const p = round.players.find(pl => pl.name.toLowerCase() === playerName.toLowerCase());
         if (p) {
-          const total = p.holes.reduce((sum, h) => sum + h.strokes, 0);
-          if (total < best) best = total;
+          const playedIdx = getPlayedIndices(p);
+          // Only count full 18-hole rounds toward 18-hole Course Low Round records
+          if (playedIdx.length === 18) {
+            const total = playedIdx.reduce((sum, idx) => sum + p.holes[idx].strokes, 0);
+            if (total < best) best = total;
+          }
         }
       }
     });
     return best;
-  }
-
-  function renderHole() {
-    const hIdx = state.currentHole;
-    const info = state.holeData[hIdx];
-
-    const tabsEl = document.getElementById('playerTabs');
-    tabsEl.innerHTML = '';
-    state.players.forEach((p, idx) => {
-      const gross = p.holes.slice(0, hIdx + 1).reduce((s, x) => s + x.strokes, 0);
-      const net = p.holes.slice(0, hIdx + 1).reduce((s, x) => s + (x.strokes - x.pops), 0);
-      const btn = document.createElement('button');
-      btn.className = `player-tab ${idx === activePlayerIdx ? 'active' : ''}`;
-      btn.onclick = () => { activePlayerIdx = idx; renderHole(); };
-      btn.innerHTML = `${p.name}<span>Gross ${gross} • Net ${net}</span>`;
-      tabsEl.appendChild(btn);
-    });
-
-    const player = state.players[activePlayerIdx];
-    const pHole = player.holes[hIdx];
-
-    document.getElementById('holeNumDisplay').textContent = `Hole ${hIdx + 1}`;
-    const popDots = pHole.pops > 0 ? ` • <span class="stroke-dots">${'●'.repeat(pHole.pops)}</span>` : '';
-    document.getElementById('holeMetaDisplay').innerHTML = `Par ${info.par} • ${info.yds} yds<span>HCP ${info.hcp}${popDots}</span>`;
-    
-    const netScore = pHole.strokes - pHole.pops;
-    document.getElementById('netHoleDisplay').textContent = `Net on hole: ${netScore} (${pHole.pops >= 0 ? '-' + pHole.pops : '+' + Math.abs(pHole.pops)} strokes)`;
-
-    const prevBest = getBestHoleScore(state.course, player.name, hIdx);
-    const pbBadge = document.getElementById('holePbBadge');
-    if (prevBest !== Infinity && pHole.strokes < prevBest) {
-      pbBadge.textContent = `★ NEW HOLE RECORD! (Prev: ${prevBest})`;
-      pbBadge.classList.remove('hidden');
-    } else if (prevBest !== Infinity && pHole.strokes === prevBest) {
-      pbBadge.textContent = `★ TIES HOLE RECORD (${prevBest})`;
-      pbBadge.classList.remove('hidden');
-    } else {
-      pbBadge.classList.add('hidden');
-    }
-
-    document.getElementById('val-strokes').value = pHole.strokes;
-    document.getElementById('val-putts').textContent = pHole.putts;
-    document.getElementById('val-penalties').textContent = pHole.penalties;
-
-    const fwRow = document.getElementById('fairwayRow');
-    if (info.par === 3) {
-      fwRow.style.display = 'none';
-    } else {
-      fwRow.style.display = 'flex';
-      ['Left', 'Hit', 'Right'].forEach(dir => {
-        document.getElementById(`fw-${dir.toLowerCase()}`).classList.toggle('active', pHole.fairway === dir);
-      });
-    }
-
-    if (!pHole.girManual) {
-      pHole.gir = (pHole.strokes - pHole.putts) <= (info.par - 2);
-    }
-    document.getElementById('gir-yes').classList.toggle('active', pHole.gir === true);
-    document.getElementById('gir-no').classList.toggle('active', pHole.gir === false);
-
-    document.getElementById('nextBtn').textContent = hIdx === 17 ? 'Finish Round' : 'Next Hole →';
-  }
-
-  function setStrokes(val) {
-    const pHole = state.players[activePlayerIdx].holes[state.currentHole];
-    const parsed = parseInt(val, 10);
-    pHole.strokes = (!isNaN(parsed) && parsed >= 1) ? parsed : state.holeData[state.currentHole].par;
-    pHole.girManual = false;
-    pHole.recorded = true;
-    saveActiveRound();
-    renderHole();
-  }
-
-  function adjustStat(stat, delta) {
-    const pHole = state.players[activePlayerIdx].holes[state.currentHole];
-    pHole[stat] = Math.max(0, pHole[stat] + delta);
-    if (stat === 'putts') pHole.girManual = false;
-    pHole.recorded = true;
-    saveActiveRound();
-    renderHole();
-  }
-
-  function setFairway(dir) {
-    const pHole = state.players[activePlayerIdx].holes[state.currentHole];
-    pHole.fairway = pHole.fairway === dir ? null : dir;
-    pHole.recorded = true;
-    saveActiveRound();
-    renderHole();
-  }
-
-  function setGIR(val) {
-    const pHole = state.players[activePlayerIdx].holes[state.currentHole];
-    pHole.gir = val;
-    pHole.girManual = true;
-    pHole.recorded = true;
-    saveActiveRound();
-    renderHole();
-  }
-
-  function changeHole(delta) {
-    if (delta > 0) {
-      state.players.forEach(p => {
-        p.holes[state.currentHole].recorded = true;
-      });
-    }
-    if (state.currentHole + delta > 17) {
-      showSummary(false);
-      return;
-    }
-    state.currentHole = Math.max(0, state.currentHole + delta);
-    saveActiveRound();
-    renderHole();
   }
 
   function showSummary(isPastRound = false, roundObj = state, historyIdx = -1) {
@@ -610,7 +53,6 @@
       document.getElementById('deleteFromSummaryBtn').onclick = () => deletePastRound(historyIdx);
     }
 
-    // Live Scorecard shows only "Me" (or first player if renamed). Past Rounds show all players.
     const displayPlayers = isPastRound
       ? roundObj.players
       : [roundObj.players.find(p => p.name.trim().toLowerCase() === 'me') || roundObj.players[0]];
@@ -620,11 +62,7 @@
     lb.innerHTML = '';
 
     displayPlayers.forEach(p => {
-      const hasRecordedFlag = p.holes.some(h => h.recorded !== undefined);
-      const activeIndices = p.holes
-        .map((h, idx) => (!isPastRound && hasRecordedFlag && !h.recorded) ? -1 : idx)
-        .filter(idx => idx !== -1);
-
+      const activeIndices = getPlayedIndices(p);
       const playedHoles = activeIndices.map(idx => p.holes[idx]);
       const playedPar = activeIndices.reduce((s, idx) => s + roundObj.holeData[idx].par, 0);
 
@@ -643,7 +81,6 @@
       const diffStr = playedHoles.length === 0 ? 'E' : (diff === 0 ? 'E' : (diff > 0 ? `+${diff}` : diff));
 
       if (!isPastRound) {
-        // LIVE SCORECARD HEADER: Me + Gross Only
         lb.innerHTML += `
           <div style="background:var(--bg); padding:10px; border-radius:8px; margin-bottom:8px;">
             <div style="display:flex; justify-content:space-between; font-weight:800; font-size:1rem;">
@@ -656,15 +93,14 @@
           </div>
         `;
       } else {
-        // PAST ROUND HEADER: Full Group Gross & Net
         lb.innerHTML += `
           <div style="background:var(--bg); padding:10px; border-radius:8px; margin-bottom:8px;">
             <div style="display:flex; justify-content:space-between; font-weight:800; font-size:1rem;">
-              <span>${p.name} (HCP ${p.hcp}) ${isNewLow ? '🏆' : ''}</span>
+              <span>${p.name} (${playedHoles.length}H • HCP ${p.hcp})</span>
               <span>Gross: ${gross} (${diffStr}) | Net: ${net}</span>
             </div>
             <div style="font-size:0.8rem; color:var(--muted); margin-top:4px;">
-              Putts: ${putts} • Fairways: ${fws}/${fwOpps} • GIR: ${girs}/18
+              Putts: ${putts} • Fairways: ${fws}/${fwOpps} • GIR: ${girs}/${playedHoles.length}
             </div>
           </div>
         `;
@@ -677,7 +113,6 @@
     const tbody = document.getElementById('scorecardBody');
 
     if (!isPastRound) {
-      // LIVE TABLE: Hole | Par | Me (Gross only, recorded holes only)
       const me = displayPlayers[0];
       thead.innerHTML = `<tr><th>Hole</th><th>Par</th><th>${me.name}<br><span style="font-weight:normal;font-size:0.7rem;">Gross</span></th></tr>`;
       tbody.innerHTML = '';
@@ -697,37 +132,27 @@
         tbody.innerHTML = `<tr><td colspan="3" style="padding:16px; color:var(--muted);">No holes recorded yet.</td></tr>`;
       }
     } else {
-      // PAST ROUND TABLE: All players, Gross / Net, all 18 holes
       thead.innerHTML = `<tr><th>Hole</th><th>Par</th>${displayPlayers.map(p => `<th>${p.name}<br><span style="font-weight:normal;font-size:0.7rem;">Grs / Net</span></th>`).join('')}</tr>`;
       tbody.innerHTML = '';
+
+      let recordedCount = 0;
       roundObj.holeData.forEach((h, i) => {
+        // Show hole row only if at least one player recorded it
+        const anyPlayed = displayPlayers.some(p => p.holes[i].recorded !== false);
+        if (!anyPlayed) return;
+        recordedCount++;
+
         const playerCells = displayPlayers.map(p => {
           const ph = p.holes[i];
+          if (ph.recorded === false) return `<td>—</td>`;
           return `<td><b>${ph.strokes}</b> / ${ph.strokes - ph.pops}</td>`;
         }).join('');
         tbody.innerHTML += `<tr><td>${i + 1}</td><td>${h.par}</td>${playerCells}</tr>`;
       });
-    }
-  }
 
-  function saveAndFinishRound() {
-    const history = JSON.parse(localStorage.getItem('golfHistory') || '[]');
-    history.unshift(state);
-    localStorage.setItem('golfHistory', JSON.stringify(history));
-    localStorage.removeItem('golfActiveRound');
-    state = null;
-    openHistory();
-  }
-
-  function deletePastRound(idx) {
-    const history = JSON.parse(localStorage.getItem('golfHistory') || '[]');
-    const round = history[idx];
-    if (!round) return;
-
-    if (confirm(`Delete ${round.course} round from ${round.date}?`)) {
-      history.splice(idx, 1);
-      localStorage.setItem('golfHistory', JSON.stringify(history));
-      openHistory();
+      if (recordedCount === 0) {
+        tbody.innerHTML = `<tr><td colspan="${displayPlayers.length + 2}" style="padding:16px; color:var(--muted);">No holes were recorded in this round.</td></tr>`;
+      }
     }
   }
 
@@ -749,22 +174,32 @@
     const courseBests = {};
     history.forEach(r => {
       r.players.forEach(p => {
-        const gross = p.holes.reduce((s, h) => s + h.strokes, 0);
-        if (!courseBests[r.course] || gross < courseBests[r.course].score) {
-          courseBests[r.course] = { score: gross, name: p.name, tee: r.tee };
+        const playedIdx = getPlayedIndices(p);
+        // Only count full 18-hole rounds for Course Low Rounds
+        if (playedIdx.length === 18) {
+          const gross = playedIdx.reduce((s, idx) => s + p.holes[idx].strokes, 0);
+          if (!courseBests[r.course] || gross < courseBests[r.course].score) {
+            courseBests[r.course] = { score: gross, name: p.name, tee: r.tee };
+          }
         }
       });
     });
 
-    recordsBox.innerHTML = '<b>All-Time Course Low Rounds:</b><br>' + Object.entries(courseBests)
-      .map(([c, data]) => `• ${c}: <b>${data.score}</b> (${data.name} - ${data.tee} tees)`).join('<br>');
+    if (Object.keys(courseBests).length > 0) {
+      recordsBox.innerHTML = '<b>All-Time Course Low Rounds (18H):</b><br>' + Object.entries(courseBests)
+        .map(([c, data]) => `• ${c}: <b>${data.score}</b> (${data.name} - ${data.tee} tees)`).join('<br>');
+    } else {
+      recordsBox.innerHTML = '<b>All-Time Course Low Rounds (18H):</b><br>Complete an 18-hole round to set a course record!';
+    }
 
     list.innerHTML = '';
     history.forEach((r, idx) => {
       const summaryLine = r.players.map(p => {
-        const g = p.holes.reduce((s, h) => s + h.strokes, 0);
-        const n = p.holes.reduce((s, h) => s + (h.strokes - h.pops), 0);
-        return `${p.name}: ${g} (Net ${n})`;
+        const playedIdx = getPlayedIndices(p);
+        const g = playedIdx.reduce((s, i) => s + p.holes[i].strokes, 0);
+        const n = playedIdx.reduce((s, i) => s + (p.holes[i].strokes - p.holes[i].pops), 0);
+        const holeTag = playedIdx.length < 18 ? ` • ${playedIdx.length}H` : '';
+        return `${p.name}: ${g} (Net ${n}${holeTag})`;
       }).join(' • ');
 
       const div = document.createElement('div');
@@ -784,15 +219,3 @@
       list.appendChild(div);
     });
   }
-
-  function viewPastRound(idx) {
-    const history = JSON.parse(localStorage.getItem('golfHistory') || '[]');
-    showSummary(true, history[idx], idx);
-  }
-
-  function saveActiveRound() {
-    localStorage.setItem('golfActiveRound', JSON.stringify(state));
-  }
-</script>
-</body>
-</html>
